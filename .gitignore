@@ -5,3 +5,15 @@ dist
 
 # Ignore the output video from Git but not videos you import into src/.
 out
+
+# Python
+.venv
+
+# 音声の中間ファイル
+build
+
+# 第三者の3Dモデル（出所とライセンスを確認できないためリポジトリに含めない）
+public/avata2.stl
+
+# 現在の動画では使っていない素材
+public/pig.png
