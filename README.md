@@ -28,7 +28,7 @@ DJI Avata 2 のワイヤーフレームがサイバー空間に浮かび上が�
 - ffmpeg（効果音の合成と、書き出し結果の確認に使用）
 - macOS（ロボット声の生成に `say` コマンドを使うため。声を作り直さない場合は不要）
 - Python 3 と numpy（効果音を作り直す場合のみ）
-- Avata 2 の 3D モデル（STL）。下の「3D モデルについて」を参照
+- Avata 2 の 3D モデル（STL）。`public/avata2.stl` として同梱しています。出典とライセンスは「3D モデルについて」を参照
 
 ## セットアップ
 
@@ -45,10 +45,16 @@ python3 -m venv .venv
 
 ## 3D モデルについて
 
-機体の 3D モデルは第三者のデータで、出所とライセンスを確認できないため、このリポジトリには含めていません。`public/avata2.stl` として自分で置いてください。ファイルがないと動画は描画できません。
+機体の 3D モデル（`public/avata2.stl`）は、Printables で公開されている Voxel3D_NL さんの「DJI avata 2 3D model」を、そのまま同梱しています。
+
+- 入手元: https://www.printables.com/model/863414-dji-avata-2-3d-model/files
+- ライセンス: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)（表示、非営利）。このリポジトリの MIT License は、この 3D モデルには及びません。
+- 詳細は [THIRD_PARTY.md](./THIRD_PARTY.md) を参照してください。**非営利に限る**点に注意してください。
+
+モデルを差し替える場合の注意です。
 
 - バイナリ STL（Z 軸が上）を想定しています。向きは読み込み時に Y 軸が上になるよう回転し、最大寸法が 2.4 になるよう拡大縮小します。
-- 「止まったとき機首が奥を向く」角度（`src/AvataWireframe.tsx` の `NOSE_AWAY`）は、手元のモデルに合わせた値です。別のモデルを使う場合は調整してください。
+- 「止まったとき機首が奥を向く」角度（`src/AvataWireframe.tsx` の `NOSE_AWAY`）は、同梱のモデルに合わせた値です。別のモデルを使う場合は調整してください。
 
 ## コマンド
 
@@ -97,9 +103,10 @@ src/
 scripts/
   make_voice.sh       ロボット声のカウントダウンを生成（macOS の say を使用）
   make_sfx.py         効果音を合成して wav に書き出す
+THIRD_PARTY.md        第三者の素材（3D モデル）の出典とライセンス
 public/
   opening-sfx.wav     合成済みの効果音（8.5秒、48kHz、ステレオ）
-  avata2.stl          （含まれていません。自分で置く）
+  avata2.stl          機体の 3D モデル（CC BY-NC 4.0、出典は THIRD_PARTY.md）
 ```
 
 Studio のタイムラインでは、背景、文字、色、タイミングなどを編集できます。3D 部分とカウントダウンのぼかしは、フレームごとの計算で動いているため、Studio からは編集できません。
@@ -140,8 +147,8 @@ Studio のタイムラインでは、背景、文字、色、タイミングな�
 
 ## ライセンス
 
-このリポジトリのコードは [MIT License](./LICENSE) です。
+このリポジトリのコードは [MIT License](./LICENSE) です。ただし `public/avata2.stl`（機体の 3D モデル）は MIT ではなく、[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) です（営利目的の利用は不可）。出典は [THIRD_PARTY.md](./THIRD_PARTY.md) にあります。
 
 Remotion は、一部の組織では企業ライセンスが必要です。[利用条件はこちら](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md)を確認してください。
 
-Avata 2 の 3D モデルと、DJI の製品名・形状に関する権利は、それぞれの権利者に帰属します。
+DJI の製品名・形状に関する権利は DJI に帰属します。
