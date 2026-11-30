@@ -10,6 +10,14 @@ YouTube チャンネル「サヴォイア飛行隊稲毛支部」のドローン
 
 すべて BGM なしで、効果音だけを付けています。
 
+完成した動画は、プロジェクト直下の `out/` にまとめています（Git の管理対象外）。
+
+| シーン | ファイル | 仕様 |
+|---|---|---|
+| 1 | `out/opening-4k.mp4` | 3840×2160・8.5秒・音付き |
+| 2 | `out/scene2-1440p.mp4` | 2560×1440・12秒・音付き |
+| 3 | `out/avata2-anatomy-4k-audio.mp4` | 3840×2160・10秒・音付き |
+
 # シーン1: オープニング
 
 DJI Avata 2 のワイヤーフレームがサイバー空間に浮かび上がり、回転して止まり、カウントダウンのあと奥へ飛び立ちます。
@@ -175,7 +183,16 @@ Studio のタイムラインでは、背景、文字、色、タイミングな�
 ffmpeg -framerate 30 -i build/blender/anim_lo/f_%04d.png -c:v libx264 -pix_fmt yuv420p -crf 20 build/blender/preview_lo.mp4
 ```
 
-960×540・32サンプルで1枚約9秒です。4K（`--width 3840`）は1枚2〜4分、全体で12〜24時間の見込みのため、まだ書き出していません。`--start` と `--end` で範囲を分けて書き出せます。
+960×540・32サンプルで1枚約9秒です。`--start` と `--end` で範囲を分けて書き出せます。
+
+**完成版（WQHD、2560×1440）を書き出す**
+
+```console
+/Applications/Blender.app/Contents/MacOS/Blender -b -P blender/build_scene.py -- --anim --out build/blender/anim_1440/f_ --width 2560 --samples 48
+ffmpeg -framerate 30 -start_number 1 -i build/blender/anim_1440/f_%04d.png -i build/blender/scene2-audio.wav -c:v libx264 -pix_fmt yuv420p -crf 16 -c:a aac -b:a 192k -shortest out/scene2-1440p.mp4
+```
+
+M3 Max で1枚約55秒、全体で約5.5時間かかりました。完成版は WQHD とし、4K（`--width 3840`、全体で約12時間の見込み）は作りません。
 
 **効果音を作って動画に付ける**
 
@@ -223,6 +240,18 @@ node motion/encode.mjs out/blur out/avata2-anatomy.mp4
 cd ..
 .venv/bin/python anatomy/make_audio.py anatomy/out/scene3-audio.wav
 ffmpeg -i anatomy/out/avata2-anatomy.mp4 -i anatomy/out/scene3-audio.wav -c:v copy -c:a aac -b:a 192k -shortest anatomy/out/avata2-anatomy-audio.mp4
+```
+
+**完成版（4K、3840×2160）を書き出す**
+
+拡大ではなく、描画倍率（`--dpr 4`）を上げて4Kで直接描きます。約3時間かかりました。
+
+```console
+cd anatomy
+node motion/render.mjs blur out/blur4k --step 8 --most 40 --dpr 4
+node motion/encode.mjs out/blur4k out/avata2-anatomy-4k.mp4
+cd ..
+ffmpeg -i anatomy/out/avata2-anatomy-4k.mp4 -i anatomy/out/scene3-audio.wav -c:v copy -c:a aac -b:a 192k -shortest out/avata2-anatomy-4k-audio.mp4
 ```
 
 形を変えたら `node object/scan-apart.mjs <yaw> <pitch>` で、分解中に部品が突き抜けないかを確かめてください。
