@@ -16,14 +16,14 @@ VOICE_DIR = sys.argv[2]
 
 SR = 48000
 FPS = 30
-DUR = 330 / FPS
+DUR = 255 / FPS
 N = int(SR * DUR)
 t = np.arange(N) / SR
 rng = np.random.default_rng(7)
 
-TAKEOFF = 215 / FPS            # 7.17 秒
-STOP = 170 / FPS               # 回転が止まる 5.67 秒
-COUNT_FRAMES = [("Five", 45), ("Four", 81), ("Three", 117), ("Two", 153), ("One", 189)]
+TAKEOFF = 150 / FPS            # 5.0 秒
+STOP = 100 / FPS               # 回転が止まる 3.33 秒
+COUNT_FRAMES = [("Five", 20), ("Four", 44), ("Three", 68), ("Two", 92), ("One", 116)]
 
 
 def ramp(points):
@@ -78,7 +78,7 @@ def add(sig, pan=0.0):
 
 # ---- 2. 回転の風切り音（0〜5.67秒）----------------------------------------
 x = np.clip(t / STOP, 0, 1)
-rot = bezier_y(x, 0.5, 0.0, 0.15, 1.0)
+rot = bezier_y(x, 0.4, 0.0, 0.2, 1.0)  # 映像の回転と同じカーブ
 speed = np.gradient(rot, t)
 speed = np.where(t < STOP, speed, 0)
 speed = lp(speed / speed.max(), 1200)
@@ -91,17 +91,18 @@ thump = np.sin(2 * np.pi * (60 + 90 * np.exp(-tau * 25)) * tau) * np.exp(-tau * 
 click = n_high * np.exp(-tau * 220) * 0.5
 add((thump * 0.55 + click) * (t >= STOP))
 
-# ---- 4. ドローンのモーター／プロペラのうなり（1〜10.3秒）-----------------
+# ---- 4. ドローンのモーター／プロペラのうなり（0.5〜8.0秒）-----------------
 # 4基のモーターが少しずつ違う回転数で唸る。音程は飛び立ちへ向けて上がり、
 # 飛び立ち後は加速して高くなり、遠ざかるとドップラーで下がる。
 whine_f = ramp(
-    [(1.0, 700), (3.4, 900), (STOP, 1500), (6.6, 2300), (TAKEOFF, 3200),
-     (8.4, 4400), (10.3, 2600)]
+    [(0.5, 700), (1.8, 900), (STOP, 1500), (TAKEOFF - 0.7, 2300), (TAKEOFF, 3200),
+     (TAKEOFF + 1.2, 4400), (TAKEOFF + 3.0, 2600)]
 )
 whine_f = whine_f * (1 + 0.006 * np.sin(2 * np.pi * 7.0 * t))
 whine_env = ramp(
-    [(1.0, 0), (3.4, 0.035), (STOP, 0.07), (6.6, 0.12), (TAKEOFF, 0.16),
-     (TAKEOFF + 0.5, 0.24), (8.7, 0.26), (9.6, 0.12), (10.3, 0)]
+    [(0.5, 0), (1.8, 0.035), (STOP, 0.07), (TAKEOFF - 0.7, 0.12), (TAKEOFF, 0.16),
+     (TAKEOFF + 0.4, 0.24), (TAKEOFF + 1.4, 0.26), (TAKEOFF + 2.2, 0.12),
+     (TAKEOFF + 3.0, 0)]
 )
 whine_phase = 2 * np.pi * np.cumsum(whine_f) / SR
 whine_sig = np.zeros(N)
@@ -135,9 +136,10 @@ add((boom * 0.95 + burst * 0.5) * after)
 # ジェットのうなり：加速するほど高くなり、遠ざかって小さくなる
 jet_f = 170 + 1500 * (np.clip(tau / 2.9, 0, 1)) ** 2.0
 jet_env = ramp(
-    [(TAKEOFF, 0), (TAKEOFF + 0.5, 0.30), (8.7, 0.38), (9.6, 0.18), (10.3, 0.0)]
+    [(TAKEOFF, 0), (TAKEOFF + 0.3, 0.30), (TAKEOFF + 1.3, 0.38),
+     (TAKEOFF + 2.1, 0.18), (TAKEOFF + 2.9, 0.0)]
 )
-away = np.clip((t - TAKEOFF) / 3.0, 0, 1)
+away = np.clip((t - TAKEOFF) / 2.6, 0, 1)
 jet_noise = (n_mid * (1 - away) + n_low * away) * 0.5 + n_high * (1 - away) * 0.45
 add(jet_noise * jet_env * after)
 

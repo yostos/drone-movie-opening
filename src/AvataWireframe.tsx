@@ -31,9 +31,18 @@ const clamp = {
   extrapolateRight: 'clamp',
 } as const;
 
-// 飛び立ちの開始フレームと、機体が回転を止める向き（機首が奥を向く角度）
-export const TAKEOFF = 215;
+// 映像のタイミング（30fps・255フレーム）。効果音は scripts/make_sfx.py 側にも同じ値がある
+export const STOP = 100; // 回転が止まる
+export const TAKEOFF = 150; // 飛び立ち
+const SCAN_START = 6;
+const SCAN_END = 54;
+// 機体が止まったとき機首が奥を向く角度
 const NOSE_AWAY = 2.95;
+
+// イージングは3種に統一（Premium：抑制。飛び立ちだけ加速して見せ場にする）
+const STD = Easing.bezier(0.4, 0, 0.2, 1); // 画面内の動き全般
+const ENTER = Easing.bezier(0.05, 0.7, 0.1, 1); // 出現・減速して着地
+const EXIT = Easing.bezier(0.3, 0, 1, 1); // 退場・加速
 
 const CYAN = '#38e8ff';
 
@@ -105,13 +114,13 @@ const SpeedLines: React.FC<{readonly frame: number}> = ({frame}) => {
   }, []);
 
   useMemo(() => {
-    const travel = interpolate(frame, [TAKEOFF, TAKEOFF + 90], [0, 110], {
+    const travel = interpolate(frame, [TAKEOFF, TAKEOFF + 75], [0, 110], {
       ...clamp,
-      easing: Easing.in(Easing.quad),
+      easing: EXIT,
     });
-    const stretch = interpolate(frame, [TAKEOFF, TAKEOFF + 45], [0.2, 3.2], {
+    const stretch = interpolate(frame, [TAKEOFF, TAKEOFF + 35], [0.2, 3.2], {
       ...clamp,
-      easing: Easing.out(Easing.quad),
+      easing: ENTER,
     });
     const array = geometry.attributes.position.array as Float32Array;
     data.forEach((d, i) => {
@@ -124,7 +133,7 @@ const SpeedLines: React.FC<{readonly frame: number}> = ({frame}) => {
 
   const opacity = interpolate(
     frame,
-    [TAKEOFF + 8, TAKEOFF + 35, TAKEOFF + 80, TAKEOFF + 95],
+    [TAKEOFF + 4, TAKEOFF + 20, TAKEOFF + 62, TAKEOFF + 75],
     [0, 0.9, 0.9, 0],
     clamp,
   );
@@ -147,7 +156,10 @@ const SpeedLines: React.FC<{readonly frame: number}> = ({frame}) => {
 };
 
 // ゆっくり漂う光の粒
-const Dust: React.FC<{readonly frame: number}> = ({frame}) => {
+const Dust: React.FC<{readonly frame: number; readonly dim: number}> = ({
+  frame,
+  dim,
+}) => {
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
     const array = new Float32Array(DUST * 3);
@@ -160,12 +172,13 @@ const Dust: React.FC<{readonly frame: number}> = ({frame}) => {
     return g;
   }, []);
 
-  const opacity = interpolate(
-    frame,
-    [0, 50, TAKEOFF + 5, TAKEOFF + 30],
-    [0, 0.8, 0.8, 0],
-    clamp,
-  );
+  const opacity =
+    interpolate(
+      frame,
+      [0, 30, TAKEOFF + 5, TAKEOFF + 25],
+      [0, 0.8, 0.8, 0],
+      clamp,
+    ) * dim;
 
   return (
     <points
@@ -189,7 +202,10 @@ const Dust: React.FC<{readonly frame: number}> = ({frame}) => {
 const GRID_HALF = 24;
 
 // 床と天井に広がるグリッド。手前へ流れ、飛び立ちでは加速する
-const CyberGrid: React.FC<{readonly frame: number}> = ({frame}) => {
+const CyberGrid: React.FC<{readonly frame: number; readonly dim: number}> = ({
+  frame,
+  dim,
+}) => {
   const geometry = useMemo(() => {
     const points: number[] = [];
     for (let x = -GRID_HALF; x <= GRID_HALF; x++) {
@@ -205,12 +221,12 @@ const CyberGrid: React.FC<{readonly frame: number}> = ({frame}) => {
 
   const travel =
     frame * 0.015 +
-    interpolate(frame, [TAKEOFF, TAKEOFF + 90], [0, 36], {
+    interpolate(frame, [TAKEOFF, TAKEOFF + 75], [0, 36], {
       ...clamp,
-      easing: Easing.in(Easing.quad),
+      easing: EXIT,
     });
   const offset = travel % 1;
-  const opacity = interpolate(frame, [0, 45], [0, 1], clamp);
+  const opacity = interpolate(frame, [0, 30], [0, 1], clamp) * dim;
 
   return (
     <>
@@ -231,7 +247,10 @@ const CyberGrid: React.FC<{readonly frame: number}> = ({frame}) => {
 const RAIN = 110;
 
 // 奥で落下するデータの筋
-const DataRain: React.FC<{readonly frame: number}> = ({frame}) => {
+const DataRain: React.FC<{readonly frame: number; readonly dim: number}> = ({
+  frame,
+  dim,
+}) => {
   const data = useMemo(
     () =>
       Array.from({length: RAIN}, (_, i) => ({
@@ -261,12 +280,13 @@ const DataRain: React.FC<{readonly frame: number}> = ({frame}) => {
     geometry.attributes.position.needsUpdate = true;
   }, [frame, data, geometry]);
 
-  const opacity = interpolate(
-    frame,
-    [0, 50, TAKEOFF + 20, TAKEOFF + 60],
-    [0, 0.6, 0.6, 0.15],
-    clamp,
-  );
+  const opacity =
+    interpolate(
+      frame,
+      [0, 30, TAKEOFF + 10, TAKEOFF + 50],
+      [0, 0.6, 0.6, 0.15],
+      clamp,
+    ) * dim;
 
   return (
     <lineSegments geometry={geometry} frustumCulled={false}>
@@ -286,75 +306,117 @@ const Scene: React.FC<{readonly geometry: AvataGeometry}> = ({geometry}) => {
   const camera = useThree((state) => state.camera);
 
   // --- 浮かび上がり：下から上へ走るスキャンライン（これより下だけが見える）
-  const scanY = interpolate(frame, [10, 100], [-1.35, 1.35], {
-    easing: Easing.bezier(0.5, 0, 0.25, 1),
+  const scanY = interpolate(frame, [SCAN_START, SCAN_END], [-1.35, 1.35], {
+    easing: STD,
     ...clamp,
   });
   // スキャンが終わったら、飛び立って高く上がっても切れないようにクリップ面を遠ざける
-  const clipY = frame >= 102 ? 1000 : scanY;
+  const clipY = frame >= SCAN_END + 2 ? 1000 : scanY;
   const plane = useMemo(
     () => new Plane(new Vector3(0, -1, 0), clipY),
     [clipY],
   );
-  const scanning = frame > 10 && frame < 102;
+  const scanning = frame > SCAN_START && frame < SCAN_END + 2;
 
-  // --- 回転：ゆっくり始まり、途中で加速し、長い減速で奥向きにピタリと止まる
+  // --- 回転：ゆっくり始まり、長い減速で奥向きに止まる
   const rotationY = interpolate(
     frame,
-    [0, 170],
+    [0, STOP],
     [-0.9, NOSE_AWAY + Math.PI * 2],
-    {
-      easing: Easing.bezier(0.5, 0, 0.15, 1),
-      ...clamp,
-    },
+    {easing: STD, ...clamp},
   );
-  const tiltX = interpolate(
-    frame,
-    [0, 170, 200, TAKEOFF + 5, TAKEOFF + 40, 300],
-    [0.42, 0.3, 0.3, 0.55, -0.05, -0.12],
-    {easing: Easing.inOut(Easing.quad), ...clamp},
-  );
+
+  // 停止の余韻（追従）：止まった直後に小さく揺れて落ち着く
+  const sinceStop = Math.max(0, frame - STOP);
+  const wobble = Math.sin(sinceStop * 0.55) * Math.exp(-sinceStop / 9) * 0.035;
+
+  const tiltX =
+    interpolate(
+      frame,
+      [0, STOP, TAKEOFF - 8, TAKEOFF + 3, TAKEOFF + 30, TAKEOFF + 75],
+      [0.42, 0.3, 0.3, 0.55, -0.05, -0.12],
+      {easing: STD, ...clamp},
+    ) +
+    wobble * 0.6;
   const bob =
     Math.sin(frame / 14) *
     0.035 *
-    interpolate(frame, [190, TAKEOFF - 2], [1, 0], clamp);
-  const roll = Math.sin(frame / 25) * 0.04;
-
-  // --- 飛び立ち：溜め（少し沈む）→ 加速して奥へ
-  const liftY = interpolate(
+    interpolate(frame, [TAKEOFF - 30, TAKEOFF - 4], [1, 0], clamp);
+  // 飛び立つと曲がる向きに機体を傾ける（バンク）
+  const bank = interpolate(
     frame,
-    [200, TAKEOFF - 2, TAKEOFF + 85],
-    [0, -0.1, 9],
-    {easing: Easing.in(Easing.quad), ...clamp},
+    [TAKEOFF + 4, TAKEOFF + 30, TAKEOFF + 75],
+    [0, -0.5, -0.1],
+    {easing: STD, ...clamp},
   );
-  const flyZ = interpolate(frame, [TAKEOFF, TAKEOFF + 85], [0, -80], {
-    easing: Easing.in(Easing.cubic),
+  const roll = Math.sin(frame / 25) * 0.04 + wobble + bank;
+
+  // --- 飛び立ち：溜め（少し沈んで2〜3フレーム止まる）→ 一気に加速して、横へ弧を描きながら奥へ
+  const liftDip = interpolate(
+    frame,
+    [TAKEOFF - 14, TAKEOFF - 4, TAKEOFF - 1, TAKEOFF + 4],
+    [0, -0.1, -0.1, 0],
+    {easing: STD, ...clamp},
+  );
+  const liftY =
+    liftDip +
+    interpolate(frame, [TAKEOFF, TAKEOFF + 75], [0, 9], {
+      easing: EXIT,
+      ...clamp,
+    });
+  const flyZ = interpolate(frame, [TAKEOFF, TAKEOFF + 75], [0, -80], {
+    easing: EXIT,
+    ...clamp,
+  });
+  const flyX = interpolate(frame, [TAKEOFF, TAKEOFF + 75], [0, 9], {
+    easing: STD,
     ...clamp,
   });
 
   const lineColor = interpolateColors(
     frame,
-    [TAKEOFF - 12, TAKEOFF + 6, TAKEOFF + 45],
+    [TAKEOFF - 10, TAKEOFF + 4, TAKEOFF + 30],
     [CYAN, '#eaffff', CYAN],
   );
 
+  // --- 環境：回転のピークでは主役を立てるため控えめにし、停止後に戻す（Staging）
+  const ambient = interpolate(
+    frame,
+    [8, 40, STOP, STOP + 20],
+    [1, 0.5, 0.5, 1],
+    {easing: STD, ...clamp},
+  );
+  // 手前ほど速い：筋 > グリッド > データの筋 > 粒。回転とは逆向きにもゆっくり流す
+  const rainShift = interpolate(frame, [TAKEOFF, TAKEOFF + 75], [0, 30], {
+    easing: EXIT,
+    ...clamp,
+  });
+  const dustShift = interpolate(frame, [TAKEOFF, TAKEOFF + 75], [0, 14], {
+    easing: EXIT,
+    ...clamp,
+  });
+
   // --- カメラ：ゆっくり寄り、飛び立ちでは追いかけて画角を広げ、軽く揺れる
-  const camZ = interpolate(frame, [0, TAKEOFF, 300], [4.8, 4.0, 2.6], {
-    easing: Easing.inOut(Easing.quad),
-    ...clamp,
-  });
-  const camY = interpolate(frame, [0, TAKEOFF, 300], [1.0, 0.9, 0.5], {
-    easing: Easing.inOut(Easing.quad),
-    ...clamp,
-  });
-  const fov = interpolate(frame, [0, TAKEOFF, 300], [38, 38, 62], {
-    easing: Easing.in(Easing.quad),
+  const camZ = interpolate(
+    frame,
+    [0, TAKEOFF, TAKEOFF + 85],
+    [4.8, 4.0, 2.6],
+    {easing: STD, ...clamp},
+  );
+  const camY = interpolate(
+    frame,
+    [0, TAKEOFF, TAKEOFF + 85],
+    [1.0, 0.9, 0.5],
+    {easing: STD, ...clamp},
+  );
+  const fov = interpolate(frame, [0, TAKEOFF, TAKEOFF + 85], [38, 38, 62], {
+    easing: EXIT,
     ...clamp,
   });
   const shake =
     interpolate(
       frame,
-      [TAKEOFF - 5, TAKEOFF + 20, 300],
+      [TAKEOFF - 4, TAKEOFF + 12, TAKEOFF + 85],
       [0, 1, 0.25],
       clamp,
     ) * 0.014;
@@ -367,24 +429,26 @@ const Scene: React.FC<{readonly geometry: AvataGeometry}> = ({geometry}) => {
       camY + Math.cos(frame * 2.3) * shake,
       camZ,
     );
-    cam.lookAt(0, 0.05 + liftY * 0.6, flyZ * 0.3);
+    cam.lookAt(flyX * 0.35, 0.05 + liftY * 0.6, flyZ * 0.3);
     cam.rotateZ(Math.sin(frame * 1.3) * shake * 1.5);
     cam.updateProjectionMatrix();
-  }, [camera, frame, fov, camY, camZ, shake, liftY, flyZ]);
+  }, [camera, frame, fov, camY, camZ, shake, liftY, flyZ, flyX]);
 
-  // --- 足元のリング：回転が速まり、飛び立つ瞬間に衝撃波のように広がって消える
-  const ringAngle = interpolate(frame, [0, TAKEOFF], [0, 14], {
-    easing: Easing.in(Easing.quad),
-    ...clamp,
-  });
+  // --- 足元のリング：回転に付いて動き、停止の少し後に止まる（追従）。飛び立つ瞬間に衝撃波として広がる
+  const ringAngle =
+    interpolate(frame, [0, STOP + 4], [0, 9], {easing: STD, ...clamp}) +
+    interpolate(frame, [STOP + 4, TAKEOFF], [0, 2.5], {
+      easing: EXIT,
+      ...clamp,
+    });
   const ringOpacity = interpolate(
     frame,
-    [30, 70, TAKEOFF, TAKEOFF + 30],
+    [20, 45, TAKEOFF, TAKEOFF + 22],
     [0, 0.6, 0.8, 0],
     clamp,
   );
-  const ringScale = interpolate(frame, [TAKEOFF, TAKEOFF + 30], [1, 2.4], {
-    easing: Easing.out(Easing.cubic),
+  const ringScale = interpolate(frame, [TAKEOFF, TAKEOFF + 22], [1, 2.4], {
+    easing: ENTER,
     ...clamp,
   });
 
@@ -395,13 +459,17 @@ const Scene: React.FC<{readonly geometry: AvataGeometry}> = ({geometry}) => {
       <directionalLight position={[3, 5, 4]} intensity={1.6} />
       <directionalLight position={[-4, 1, -3]} intensity={1.2} color="#38e8ff" />
       <fog attach="fog" args={['#05131f', 8, 45]} />
-      <CyberGrid frame={frame} />
-      <DataRain frame={frame} />
-      <Dust frame={frame} />
+      <CyberGrid frame={frame} dim={ambient} />
+      <group position={[0, 0, rainShift]} rotation={[0, -rotationY * 0.1, 0]}>
+        <DataRain frame={frame} dim={ambient} />
+      </group>
+      <group position={[0, 0, dustShift]} rotation={[0, -rotationY * 0.06, 0]}>
+        <Dust frame={frame} dim={ambient} />
+      </group>
       <SpeedLines frame={frame} />
 
       <group
-        position={[0, 0.05 + bob + liftY, flyZ]}
+        position={[flyX, 0.05 + bob + liftY, flyZ]}
         rotation={[tiltX, rotationY, roll]}
       >
         <mesh geometry={geometry.solid}>
